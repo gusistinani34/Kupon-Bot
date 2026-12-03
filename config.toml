@@ -1,0 +1,241 @@
+[app]
+timezone = "Europe/Istanbul"
+db_path = "data/kupon.db"
+cache_dir = "data/cache"
+log_dir = "logs"
+reports_dir = "reports"
+log_level = "INFO"
+
+[bankroll]
+initial = 2000.0
+stake_pct = 0.05
+min_stake = 1.0
+low_bankroll_warn = 200.0
+
+[filters]
+# Sert filtre: bu oranin altindaki secimler kupona giremez.
+min_odds = 1.15
+# Value filtresi: p_final * oran >= min_value olmali.
+min_value = 1.03
+# Model olasiligi ile piyasa olasiligi harmani: p_final = w*model + (1-w)*piyasa.
+model_weight = 0.40
+# Minimum nihai olasilik (p_final).
+min_final_prob = 0.42
+# Secim basi oran araligi.
+max_leg_odds = 3.00
+# Hedef kupon toplam orani ve asil guvenlik siniri.
+max_total_odds = 6.00
+hard_max_total_odds = 8.00
+min_legs = 1
+max_legs = 3
+max_legs_per_league = 1
+tier1_leagues = ["E0", "SP1", "I1", "D1", "F1", "T1", "N1", "P1", "B1"]
+tier2_leagues = ["E1", "I2", "F2", "D2", "SP2", "G1"]
+tier2_enabled = false
+
+# FAZ B: Coklu kupon ayarlari
+# Kac gun ileri icin kupon uretilsin (1 = sadece bugun, 2 = bugun+yarin, 3 = 48 saat)
+generate_days = 1
+# Ayni mac farkli kuponlarda (farkli modlarda) tekrar kullanilabilir mi?
+allow_match_reuse_across_coupons = true
+# Gunluk toplam risk siniri: kasanin yuzde kaci (varsayilan %20). 0 = sinir yok.
+daily_max_risk_pct = 0.20
+
+# ===== YENI 4 MOD SISTEMI =====
+# Her mod icin ozel parametreler (base [filters]'in uzerine yazar)
+
+[filters.garanti]
+# Guvenli mod: yuksek olasilik, dusuk oran, dusuk risk
+min_final_prob = 0.55
+min_value = 1.02
+model_weight = 0.30
+max_leg_odds = 2.00
+max_total_odds = 4.00
+hard_max_total_odds = 5.00
+min_legs = 1
+max_legs = 3
+# Sadece tier1 ligler
+# Piyasa oncelikli (model_weight dusuk = piyasa agirlikli)
+
+[filters.dengeli]
+# Dengeli mod: orta olasilik, orta oran
+min_final_prob = 0.45
+min_value = 1.03
+model_weight = 0.40
+max_leg_odds = 2.50
+max_total_odds = 6.00
+hard_max_total_odds = 8.00
+min_legs = 1
+max_legs = 3
+
+[filters.agresif]
+# Agresif mod: dusuk olasilik, yuksek oran, yuksek risk/getiri
+min_final_prob = 0.35
+min_value = 1.05
+model_weight = 0.55
+max_leg_odds = 3.00
+max_total_odds = 10.00
+hard_max_total_odds = 15.00
+min_legs = 2
+max_legs = 3
+# Tier-2 liglerine izin ver
+tier2_enabled = true
+
+[filters.nominal]
+# Nominal/Value mod: value odakli, model oncelikli
+min_final_prob = 0.40
+min_value = 1.08
+model_weight = 0.60
+max_leg_odds = 3.00
+max_total_odds = 8.00
+hard_max_total_odds = 12.00
+min_legs = 1
+max_legs = 3
+# En iyi value'lari bul
+
+# FAZ B: Gol Kuponu modu icin ozellestirme (Alt/Ust + KG agirlikli)
+gol_kuponu_min_final_prob = 0.45
+gol_kuponu_min_value = 1.03
+gol_kuponu_max_leg_odds = 2.50
+gol_kuponu_model_weight = 0.55
+gol_kuponu_max_legs = 3
+gol_kuponu_markets = ["O15", "O25", "O35", "U15", "U25", "U35", "KG", "KG_YOK", "O25_KG", "U25_KG", "DC1X_O25", "DCX2_U25"]
+
+# FAZ B: Tekli Pick ayarlari
+pick_enabled = true
+pick_stake_unit = 1.0
+pick_max_per_day = 15
+pick_min_final_prob = 0.55
+pick_min_value = 1.05
+
+# FAZ C: Guzel Maclar modu icin ayarlar (eski mod, geriye uyumluluk icin)
+# "Guzel mac" tanimi icin derbi listesi (takim adlari, kucuk harf, ascii)
+# Ornek: "fenerbahce-galatasaray", "manchester united-liverpool"
+derbies = [
+    "fenerbahce-galatasaray",
+    "besiktas-fenerbahce",
+    "galatasaray-besiktas",
+    "trabzonspor-fenerbahce",
+    "manchester united-liverpool",
+    "manchester city-manchester united",
+    "arsenal-tottenham",
+    "chelsea-arsenal",
+    "liverpool-everton",
+    "real madrid-barcelona",
+    "real madrid-atletico madrid",
+    "bayern munich-borussia dortmund",
+    "inter-milan",
+    "juventus-torino",
+    "napoli-roma",
+    "psg-marseille",
+    "psg-lyon",
+    "ajax-feyenoord",
+    "psv-ajax",
+    "benfica-porto",
+    "sporting-benfica",
+]
+
+# Populer / buyuk takim listesi (mac onemi icin)
+big_teams = [
+    "Manchester City", "Manchester United", "Liverpool", "Arsenal", "Chelsea",
+    "Tottenham", "Aston Villa", "Newcastle", "Fenerbahce", "Galatasaray",
+    "Besiktas", "Trabzonspor", "Real Madrid", "Barcelona", "Atletico Madrid",
+    "Bayern Munich", "Borussia Dortmund", "Bayer Leverkusen", "Inter",
+    "Milan", "Juventus", "Napoli", "Roma", "Paris Saint-Germain"
+]
+
+# Elo ust kesimi esigi (mac onemi icin) - ligin yuzde kaci
+elo_top_percentile = 0.75
+
+# Guzel maclar modu icin minimum value (gevsek, value aramaz)
+guzel_maclar_min_value = 0.97
+
+# Oran araligi (guzel maclar modunda hedeflenen)
+guzel_maclar_odds_min = 1.50
+guzel_maclar_odds_max = 2.30
+
+# Tum modlarda |p_model - p_piyasa| > 0.10 olan secimleri ele (sahte value korumasi)
+max_model_market_diff = 0.10
+
+# Guven skoru agirliklari (guzel_maclar modunda)
+confidence_weight_p_final = 0.50
+confidence_weight_model_market_agreement = 0.30
+confidence_weight_odds_range = 0.20
+
+# Kuponun en az kac maci "guzel mac" olmali (max_legs - 1)
+guzel_maclar_min_guzel_mac = 1
+
+[model]
+elo_k = 20.0
+elo_home_advantage = 60.0
+elo_goal_weight = 0.0010
+season_regression = 0.25
+form_half_life_days = 120.0
+league_avg_half_life_days = 365.0
+max_form_matches = 10
+min_team_matches = 3
+shrinkage_k = 4.0
+rho = -0.08
+max_goals = 10
+rest_factor_base = 0.90
+rest_factor_per_day = 0.015
+rest_factor_max = 1.02
+lambda_min = 0.20
+lambda_max = 4.00
+elo_mult_min = 0.70
+elo_mult_max = 1.40
+half_shrinkage_k = 20.0
+calibration_min_ece = 0.08
+
+[data]
+# football-data.co.uk ana lig kodlari. Sadece bu ligler indirilir.
+# I2 = Italya Serie B, F2 = Fransa Ligue 2, N1 = Hollanda, E0/E1 = Ingiltere,
+# P1 = Portekiz, D1/D2 = Almanya, T1 = Turkiye.
+leagues = ["E0", "E1", "D1", "D2", "I1", "I2", "SP1", "SP2", "F1", "F2", "N1", "B1", "P1", "T1", "G1"]
+history_seasons = 4
+# Host basina hafif rate limit; dosyalar arasi seri bekleme yok.
+request_delay_seconds = 0.1
+fixtures_ttl_hours = 0.5
+season_ttl_hours = 1.0
+timeout_seconds = 30
+max_workers = 8
+retries = 2
+# Gecmis sezon CSV'leri statiktir: bir kez indirilir, bir daha yenilenmez.
+static_season_no_refresh = true
+
+[settlement]
+# Sonuc bulunamayan maclar kac gun sonra iptal sayilsin (oran = 1).
+void_after_days = 3
+# Mac eslestirmede tarih penceresi (gun). Gece yarisi/saat dilimi icin 1.
+match_window_days = 1
+fuzzy_threshold = 92.0
+fuzzy_ambiguous_threshold = 80.0
+auto_settle_interval_minutes = 15
+auto_settle_on_start = true
+
+[live]
+# Geriye donuk API uyumlulugu icin genis pencere.
+window_minutes = 150
+# Kullanici arayuzunde "canli" kupon icin siki pencere (kickoff <= 15 dk once).
+strict_window_minutes = 15
+
+[odds]
+# Tahmini oranlar, gercek oran bulunmayan piyasalarda gosterilir.
+estimated_enabled = true
+# Tahmini oranli secimler otomatik kupona girsin (daha fazla kupon icin).
+allow_estimated_in_coupon = false
+# Turk bahis siteleri marji yuksekadir: 0.10 = %10 marj.
+margin_single = 0.10
+margin_combo = 0.15
+max_estimated_odds = 8.0
+
+[odds_api]
+# Anahtarli ucretsiz servis; varsayilan KAPALI. Anahtar yoksa atlanir.
+enabled = false
+api_key = ""
+base_url = "https://api.the-odds-api.com/v4"
+daily_limit = 100
+
+[schedule]
+generate_time = "09:00"
+settle_time = "23:30"
