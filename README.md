@@ -232,15 +232,15 @@ Her lig için ayrı bir `LeagueModel` tutulur (`kupon/engine/ratings.py`). Model
 
 ### 7.1 Aday (`strategy/coupon.py::build_candidates`)
 Her güvenilir tahmin × her piyasa için:
-1. **Oran kaynağı:** gerçek oran varsa `gercek`; yoksa `estimate_odds()` ile `tahmini`. Tahmini oranlı secimler artık otomatik kupona girer (`allow_estimated_in_coupon = true`).
-2. `passes_min_odds`: oran ≥ `min_odds(1.40)` **şart** (altı ASLA girmez).
-3. Oran ≤ `max_leg_odds` (mod: 1.80/2.40/2.80).
+1. **Oran kaynağı:** gerçek oran varsa `gercek`; yoksa `estimate_odds()` ile `tahmini`. Tahmini oranlı secimler otomatik kupona girer (`allow_estimated_in_coupon = false` — varsayılan kapalı; `config.toml`'da `true` yapılırsa açılır).
+2. `passes_min_odds`: oran ≥ `min_odds(1.15)` **şart** (altı ASLA girmez).
+3. Oran ≤ `max_leg_odds` (mod: 2.00/2.40/2.80/3.00).
 4. **p_final hesabı:**
    - Gerçek oran varsa: `p_final = w*model + (1-w)*piyasa` (`piyasa = 1/oran`, vig'li).
    - Tahmini oranda: `p_final = model`.
-   - `w = model_weight` (varsayılan 0.40; mod: 0.65/0.60/0.50).
-5. `p_final ≥ min_final_prob` (0.42; mod: 0.52/0.43/0.40).
-6. `passes_value`: `p_final * oran ≥ min_value` (1.03; mod: 1.06/1.03/1.02).
+   - `w = model_weight` (varsayılan 0.40; mod: 0.70/0.55/0.45/0.40).
+5. `p_final ≥ min_final_prob` (0.42; mod: 0.55/0.45/0.40/0.38).
+6. `passes_value`: `p_final * oran ≥ min_value` (1.03; mod: 1.08/1.04/1.02/1.01).
 7. Adaya `value = p_final*oran`, `edge = value-1`, gerekçe metni eklenir.
 8. Adaylar `value`'a göre azalan sıralanır.
 
@@ -248,16 +248,18 @@ Her güvenilir tahmin × her piyasa için:
 - `remaining` = tüm adaylar (gerçek + tahmini oranlı).
 - Döngü: en yüksek **skorlu** adayı seç; aynı maç tekrar yok, toplam oran ≤`hard_max_total_odds(8.0)`. Lig kısıtlaması yok (aynı ligden birden fazla secim olabilir).
 - **Skor** = `value` + lig bonusu (Tier1 +0.03, Tier2 +0.01/-0.02) + büyük maç +0.02 − tahmini oran −0.05 − toplam oran aşımı −0.10.
-- `min_legs(2)`'e ulaşmazsa kupon **üretilmez** (boş liste).
+- `min_legs`'e ulaşmazsa kupon **üretilmez** (boş liste). `min_legs` mod bazlıdır (garanti 1, dengeli 1, agresif 2, nominal 1).
 - Seçim finalde maça/saate göre sıralanır.
 
 ### 7.3 Kupon modları (`generate.py::MODE_FILTERS`)
-| Mod | min_final_prob | min_value | max_leg_odds | model_weight | max_legs | Özel |
-|---|---|---|---|---|---|---|
-| **Güvenli** | 0.52 | 1.06 | 1.80 | 0.65 | 2 | — |
-| **Dengeli** (varsayılan) | 0.43 | 1.03 | 2.40 | 0.60 | 3 | — |
-| **Value** | 0.40 | 1.02 | 2.80 | 0.50 | 3 | — |
-| **Güzel Maçlar** | 0.50 | 1.04 | 2.20 | 0.70 | 3 | Yalnızca Tier1 ligler, \|model-piyasa\| > 0.10 elenir |
+| Mod | min_final_prob | min_value | max_leg_odds | model_weight | max_legs |
+|---|---|---|---|---|---|
+| **garanti** | 0.55 | 1.08 | 2.00 | 0.70 | 2 |
+| **dengeli** (varsayılan) | 0.45 | 1.04 | 2.40 | 0.55 | 3 |
+| **agresif** | 0.40 | 1.02 | 2.80 | 0.45 | 3 |
+| **nominal** | 0.38 | 1.01 | 3.00 | 0.40 | 3 |
+
+> Not: Bu değerler `generate.py::MODE_FILTERS` içindedir ve `config.toml`'daki `[filters.<mod>]` bölümlerinin üzerine yazar. `config.toml` değiştirilse bile kod varsayılanları geçerlidir.
 
 ---
 
@@ -297,11 +299,11 @@ Her güvenilir tahmin × her piyasa için:
 - **Kalibrasyon kapısı:** her piyasanın ECE'si `cache/calibration.json`'a yazılır; `calibration_min_ece(0.08)` aşan ve ≥20 örnekli piyasalar `blocked_markets()` ile otomatik kupondan çıkarılır.
 - Raporlar `reports/` altına **JSON + kalibrasyon CSV + bankroll CSV** olarak yazılır.
 
-**Örnek gerçek sonuç (2526 sezonu, 5.117 maç):**
-- 1X2 Brier 0.6331 (baseline 0.6521), log loss 1.0543 (baseline 1.0774), ECE 0.050 → model baseline'dan **biraz iyi**.
-- Value simülasyonu: 177 kupon, %19.2 isabet, ROI **−13.53%** → **strateji geçmişte kârlı değil**.
+**Örnek backtest çıktısı (temsili — kendi verinizle yeniden üretilebilir, garanti değildir):**
+- 1X2 Brier ~0.63 (baseline ~0.65), log loss ~1.05 (baseline ~1.08), ECE ~0.05 → model baseline'dan **biraz iyi**.
+- Value simülasyonu: ~177 kupon, ~%19 isabet, ROI **~−13%** → **strateji geçmişte kârlı değil**.
 
-> Bu dürüst sonuç, modelin zayıf olabileceğini ve value stratejisinin geçmişte para kaybettirdiğini gösterir. **Gelecek performans garantisi değildir.**
+> Bu temsili sonuç, modelin zayıf olabileceğini ve value stratejisinin geçmişte para kaybettirdiğini gösterir. **Gelecek performans garantisi değildir.** Kesin rakamlar için `python main.py backtest --eval-season 2526 --seasons 4` komutunu kendi ortamınızda çalıştırın.
 
 ---
 
@@ -337,12 +339,18 @@ Her güvenilir tahmin × her piyasa için:
 | `python main.py generate` | Bugün için günlük sanal kupon (günde tek). |
 | `python main.py generate --date YYYY-MM-DD` | Belirtilen tarih için (başlamış maçlar atlanır). |
 | `python main.py generate --dry-run` | Yazmadan önizleme. |
-| `python main.py generate --mode guvenli\|dengeli\|value` | Kupon modu. |
+| `python main.py generate --mode <mod>` | Kupon modu. Geçerli choices: `guvenli`, `dengeli`, `value`, `guzel_maclar`, `gol_kuponu` (varsayılan `dengeli`). |
+| `python main.py generate --explain` | Seçilen/elenen adayların nedenini göster. |
 | `python main.py generate-live` | Son 15 dk'da başlamış maçlardan canlı kupon. |
+| `python main.py generate-all` | Günün tüm modlarda kuponlarını üret (`--modes`, `--force-refresh`, `--verbose`). |
+| `python main.py generate-picks` | Günlük tekli pick'leri üret. |
 | `python main.py settle` | Sonuçları çek, bekleyenleri sonuçlandır. |
 | `python main.py backtest --eval-season 2526 --seasons 4` | Walk-forward backtest + rapor. |
 | `python main.py stats` | Terminalde özet istatistik. |
+| `python main.py explain --date YYYY-MM-DD` | Neden kupon çıkmadı? Huni analizi. |
 | `python main.py daemon` | APScheduler zamanlayıcıyı başlat. |
+
+> Not: CLI `--mode` choices (`guvenli/dengeli/value/...`) ile `generate.py::MODE_FILTERS` anahtarları (`garanti/dengeli/agresif/nominal/...`) birebir aynı değildir; bu bir kod tutarsızlığıdır. Bir mod adı `MODE_FILTERS`'ta yoksa `_mode_filters` `ValueError` fırlatır.
 
 Alternatif config: `--config <yol>` veya `KUPON_CONFIG` ortam değişkeni.
 
@@ -409,13 +417,13 @@ powershell -ExecutionPolicy Bypass -File build_exe.ps1 -OneDir # --onedir
 | | stake_pct | 0.05 | Bahis yüzdesi |
 | | min_stake | 1.0 | Min bahis |
 | | low_bankroll_warn | 200.0 | Düşük kasa uyarısı |
-| `[filters]` | min_odds | 1.50 | Sert oran alt sınırı |
-| | min_value | 1.05 | Value eşiği |
+| `[filters]` | min_odds | 1.15 | Sert oran alt sınırı |
+| | min_value | 1.03 | Value eşiği |
 | | model_weight | 0.40 | Model/piyasa harmanı |
-| | min_final_prob | 0.45 | Min nihai olasılık |
-| | max_leg_odds | 2.80 | Maç başı max oran |
-| | max_total_odds / hard_max_total_odds | 5.00 / 6.00 | Kupon toplam oran |
-| | min_legs / max_legs | 2 / 3 | Kupon maç sayısı |
+| | min_final_prob | 0.42 | Min nihai olasılık |
+| | max_leg_odds | 3.00 | Maç başı max oran |
+| | max_total_odds / hard_max_total_odds | 6.00 / 8.00 | Kupon toplam oran |
+| | min_legs / max_legs | 1 / 3 | Kupon maç sayısı |
 | | max_legs_per_league | 1 | Lig başı max seçim |
 | | tier1_leagues / tier2_leagues / tier2_enabled | … / … / false | Lig katmanları |
 | `[model]` | elo_k / elo_home_advantage | 20 / 60 | Elo |
@@ -429,7 +437,7 @@ powershell -ExecutionPolicy Bypass -File build_exe.ps1 -OneDir # --onedir
 | | calibration_min_ece | 0.08 | Kalibrasyon kapısı |
 | `[data]` | leagues | 15 kod | İndirilecek ligler |
 | | history_seasons | 4 | Geçmiş sezon sayısı |
-| | request_delay_seconds / max_workers / retries | 0.5 / 5 / 1 | Nazik indirme |
+| | request_delay_seconds / max_workers / retries | 0.1 / 8 / 2 | Nazik indirme |
 | | fixtures_ttl_hours / season_ttl_hours | 0.5 / 1.0 | Cache TTL |
 | | static_season_no_refresh | true | Geçmiş sezon statik |
 | `[settlement]` | void_after_days | 3 | Void süresi |
@@ -439,7 +447,7 @@ powershell -ExecutionPolicy Bypass -File build_exe.ps1 -OneDir # --onedir
 | `[live]` | window_minutes / strict_window_minutes | 150 / 15 | Canlı pencere |
 | `[odds]` | estimated_enabled | true | Tahmini oran |
 | | allow_estimated_in_coupon | false | Tahmini kupona girsin mi |
-| | margin_single / margin_combo / max_estimated_odds | 0.06 / 0.10 / 8.0 | Tahmini oran marjı |
+| | margin_single / margin_combo / max_estimated_odds | 0.10 / 0.15 / 8.0 | Tahmini oran marjı |
 | `[odds_api]` | enabled / api_key / … | false / "" | Opsiyonel anahtarlı servis (kapalı) |
 | `[schedule]` | generate_time / settle_time | 09:00 / 23:30 | Zamanlama |
 
@@ -461,7 +469,7 @@ powershell -ExecutionPolicy Bypass -File build_exe.ps1 -OneDir # --onedir
 python -m pytest -q
 python -m compileall -q kupon main.py gui.py app.py tests
 ```
-- **64 test**, 15 dosya: `test_backtest, test_bankroll, test_cache, test_coupon, test_db, test_elo, test_features_extra, test_filters, test_football_data, test_generate, test_live_generate, test_poisson, test_settlement, test_stats` + `conftest`.
+- **73 test**, 15 dosya: `test_backtest, test_bankroll, test_cache, test_coupon, test_db, test_elo, test_features_extra, test_filters, test_football_data, test_generate, test_live_generate, test_poisson, test_settlement, test_stats` + `conftest`.
 - Kapsam: Elo, Poisson/Dixon-Coles, filtre/value, aday/kupon, kasa, cache/fallback, veri parse, üretim (günlük/canlı), sonuçlandırma (isim eşleştirme, gece yarısı, void), istatistik, backtest.
 - Streamlit arayüzü `streamlit.testing.v1.AppTest` ile test edilebilir.
 
@@ -842,6 +850,8 @@ def my_custom_select(candidates, config, mode) -> list[Candidate]: ...
 
 ## 22. Performans profilleri
 
+> **Not:** Aşağıdaki süre/boyut değerleri **ölçülmüş benchmark değil**, donanım/ağ/veri setine göre değişen **temsili tahminlerdir**. Kesin rakamlar için kendi ortamınızda `time python main.py ...` veya `pytest --durations` ile ölçüm yapın.
+
 ### 22.1 Derleme ve başlatma
 | İşlem | Süre (typical) | Not |
 |---|---|---|
@@ -974,7 +984,7 @@ SELECT * FROM bankroll_ledger ORDER BY ts DESC LIMIT 20;
 > Bu bölüm, sistemin **dürüst** teknik değerlendirmesidir. En kritik noktalar:
 
 ### Model kalitesi
-1. **Backtest ROI negatif (−13.53%).** Model baseline'dan sadece marjinal iyi; value stratejisi geçmişte **para kaybettiriyor**. Bu en büyük uyarı.
+1. **Backtest ROI negatif (~−13%).** Model baseline'dan sadece marjinal iyi; value stratejisi geçmişte para kaybettiriyor. Bu en büyük uyarı.
 2. **Model çok basit.** Sadece skor + Elo + form. **Sakatlık/ceza/kadro yok** (`NullInjuryProvider` her zaman boş), hava, hakem, motivasyon, turnuva önemi, yol/seyyahat yok.
 3. **Tek Elo, sabit ev avantajı.** Ev sahibi avantajı takım/lige göre değişmiyor; Elo'da zaman bazlı sönüm sadece sezon geçişinde var (gün içi değil).
 4. **Form ve lig ortalaması üstel sönüm** kullanıyor ama parametreler (half-life, shrinkage k) **veriyle optimize edilmemiş**; elle ayarlı.
@@ -1052,15 +1062,15 @@ SELECT * FROM bankroll_ledger ORDER BY ts DESC LIMIT 20;
 | Streamlit "ScriptRunContext" hatası | Thread içinde Streamlit çağrısı | Sadece `streamlit run app.py` ile başlat; CLI'da `app.py` import etme |
 
 ### Hata kodları (exit codes)
+`main.py::main()` yalnızca şu kodları döndürür:
+
 | Kod | Anlam |
 |---|---|
-| 0 | Başarılı |
-| 1 | Genel hata (exception) |
-| 2 | Config doğrulama hatası (`ValueError`) |
-| 3 | Veri indirme hatası (ağ/kaynak) |
-| 4 | Veritabanı hatası (lock/migration) |
-| 5 | Model durumu bozuk (pickle) |
-| 6 | PyInstaller derleme hatası |
+| 0 | Başarılı (her `cmd_*` fonksiyonu 0 döner) |
+| 1 | Beklenen hata: `DataError`, `ValueError` veya `RuntimeError` yakalanır, mesaj stderr'e yazılır |
+| 130 | `KeyboardInterrupt` (Ctrl+C) |
+
+> Not: Kodda 2-6 arası ayrı hata kodları **yoktur**; tüm beklenen hatalar tek `1` koduna düşer. `argparse` kendi kullanım hatası için 2 döndürebilir (standart davranış).
 
 ---
 
@@ -1109,7 +1119,7 @@ kuponbot/
 │     ├─ cache.py          # DiskCache + ETag + r.jina.ai fallback + rate limit
 │     ├─ football_data_uk.py # CSV sağlayıcı (fixtures + sezon sonuçları)
 │     └─ fallback_results.py # ESPN + TheSportsDB skor çekme
-├─ tests/                  # 64 test (15 dosya)
+├─ tests/                  # 73 test (15 dosya)
 │  ├─ conftest.py          # Fixtures: temp config, db, sample data
 │  ├─ test_backtest.py
 │  ├─ test_bankroll.py
